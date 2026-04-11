@@ -52,20 +52,21 @@ Regional Office - Dallas,75,50
 ```
 
 Edit `sites.csv` in Excel / Google Sheets / any text editor and save.
-The chart polls the file every 3 seconds and redraws when it changes.
+Then click the **Refresh** button in the page header to reload the chart.
+Updates are manual — nothing polls in the background.
 
 ## Data source options
 
 The page supports three ways to feed the chart:
 
-1. **Default CSV file** — edit `sites.csv` on disk, the chart reloads it
-   automatically every 3 seconds.
-2. **Upload a CSV** — use the "Load CSV" picker. Re-saving the same file
-   on disk will be picked up on the next poll.
+1. **Default CSV file** — edit `sites.csv` on disk, then click **Refresh**
+   to reload.
+2. **Upload a CSV** — use the "Load CSV" picker, then click **Refresh** any
+   time to re-read the same file handle.
 3. **Google Sheets (published CSV URL)** — in Google Sheets, choose
-   *File → Share → Publish to web → CSV*, copy the URL, and paste it into
-   the "Google Sheets published CSV URL" box. The chart will poll it
-   every 3 seconds, so edits in Google Sheets flow through automatically.
+   *File → Share → Publish to web → CSV*, copy the URL, paste it into the
+   "Google Sheets published CSV URL" box, and click **Load URL**. Click
+   **Refresh** any time to pull the latest values.
 
 ## Status labels
 

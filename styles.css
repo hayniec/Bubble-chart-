@@ -1,0 +1,157 @@
+/* ====================================================================
+   Pure HTML + CSS bubble chart styles.
+   All visual styling is here — no SVG, no canvas, no libraries.
+   Each bubble is a <div> sized and colored via inline style from JS.
+   ==================================================================== */
+
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --border: #334155;
+  --accent: #38bdf8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  min-height: 100%;
+}
+
+header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+header h1 {
+  font-size: 18px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.controls label      { color: var(--muted); cursor: pointer; }
+.controls input[type="file"] { color: var(--muted); font-size: 12px; }
+
+.controls input[type="text"] {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 4px;
+  width: 260px;
+  font-size: 12px;
+}
+
+.controls button {
+  background: var(--accent);
+  color: #0f172a;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.controls button:hover { opacity: 0.9; }
+
+.controls button.primary {
+  background: #22c55e;
+  color: #0f172a;
+}
+
+#status-bar {
+  padding: 8px 24px;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-bar {
+  display: inline-block;
+  width: 160px;
+  height: 12px;
+  border-radius: 6px;
+  /* Red → Yellow → Green gradient: fully CSS, matches bubble coloring. */
+  background: linear-gradient(to right, #dc2626 0%, #eab308 50%, #16a34a 100%);
+}
+
+/* ---------- Bubble chart grid ---------- */
+
+#chart {
+  padding: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Each site is a round <div> — pure CSS. */
+.bubble {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  text-align: center;
+  padding: 10px;
+  /* Give the bubble depth with an inset shadow and a soft outer glow. */
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 -12px 24px rgba(0, 0, 0, 0.25),
+    inset 0  12px 24px rgba(255, 255, 255, 0.15);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  transition: transform 0.25s ease,
+              background-color 0.5s ease,
+              width 0.5s ease,
+              height 0.5s ease;
+  cursor: default;
+  overflow: hidden;
+  word-break: break-word;
+  line-height: 1.2;
+}
+
+.bubble:hover { transform: scale(1.06); }
+
+.bubble .name   { font-weight: 700; font-size: 13px; }
+.bubble .status { font-size: 11px;  opacity: 0.95; margin-top: 4px; }
+
+/* Empty-state message */
+#chart:empty::before {
+  content: "Click Refresh to load data…";
+  color: var(--muted);
+  font-size: 14px;
+  padding: 40px;
+}

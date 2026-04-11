@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Site Communications Status - Bubble Chart</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+    --accent: #38bdf8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    height: 100%;
+  }
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 {
+    font-size: 18px;
+    margin: 0;
+    font-weight: 600;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .controls label {
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .controls input[type="file"] {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .controls input[type="text"] {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 4px;
+    width: 260px;
+    font-size: 12px;
+  }
+  .controls button {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .controls button:hover { opacity: 0.9; }
+  #status-bar {
+    padding: 6px 24px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  #chart {
+    width: 100%;
+    height: calc(100vh - 160px);
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .legend-bar {
+    width: 160px;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(to right, #dc2626 0%, #eab308 50%, #16a34a 100%);
+  }
+  .bubble-label {
+    font-size: 11px;
+    fill: #fff;
+    pointer-events: none;
+    text-anchor: middle;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+  }
+  .bubble-status {
+    font-size: 10px;
+    fill: #fff;
+    pointer-events: none;
+    text-anchor: middle;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+  }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text);
+    opacity: 0;
+    transition: opacity 0.15s;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .tooltip strong { color: var(--accent); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Site Communications Status</h1>
+    <div class="controls">
+      <label for="file-input">Load CSV:</label>
+      <input type="file" id="file-input" accept=".csv" />
+      <input type="text" id="sheet-url" placeholder="Google Sheets published CSV URL (optional)" />
+      <button id="load-url">Load URL</button>
+    </div>
+  </header>
+  <div id="status-bar">
+    <span id="source-info">Source: sites.csv (auto-reloads every 3s)</span>
+    &nbsp;|&nbsp;
+    <span id="last-update">Last updated: --</span>
+    &nbsp;|&nbsp;
+    <span class="legend">
+      Down
+      <span class="legend-bar"></span>
+      Up
+    </span>
+  </div>
+  <div id="chart"></div>
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+/* ---------- Configuration ---------- */
+const DEFAULT_CSV = "sites.csv";
+const POLL_INTERVAL_MS = 3000;
+
+/* ---------- State ---------- */
+let currentSource = { type: "file", value: DEFAULT_CSV };
+let lastCsvText = "";
+let pollTimer = null;
+let simulation = null;
+
+/* ---------- Color scale ----------
+   0   = fully red  (down)
+   50  = yellow     (partial)
+   100 = fully green (up)
+   Gradients in between. */
+const colorScale = d3.scaleLinear()
+  .domain([0, 50, 100])
+  .range(["#dc2626", "#eab308", "#16a34a"])
+  .interpolate(d3.interpolateRgb);
+
+/* ---------- SVG setup ---------- */
+const chartDiv = document.getElementById("chart");
+const tooltip = document.getElementById("tooltip");
+
+const svg = d3.select("#chart")
+  .append("svg")
+  .attr("width", "100%")
+  .attr("height", "100%");
+
+function getDims() {
+  return {
+    width: chartDiv.clientWidth,
+    height: chartDiv.clientHeight,
+  };
+}
+
+/* ---------- CSV parsing ---------- */
+function parseCsv(text) {
+  const rows = d3.csvParse(text, d => ({
+    site: (d.Site || d.site || "").trim(),
+    status: +(d.Status || d.status || 0),
+    size: +(d.Size || d.size || 40),
+  }));
+  return rows.filter(r => r.site.length > 0);
+}
+
+/* ---------- Status label ---------- */
+function statusLabel(s) {
+  if (s >= 95) return "UP";
+  if (s <= 5)  return "DOWN";
+  if (s >= 40 && s <= 60) return "PARTIAL";
+  if (s > 60) return "MOSTLY UP";
+  return "MOSTLY DOWN";
+}
+
+/* ---------- Render ---------- */
+function render(data) {
+  const { width, height } = getDims();
+  svg.attr("viewBox", `0 0 ${width} ${height}`);
+
+  // Scale bubble radius from "Size" column
+  const maxSize = d3.max(data, d => d.size) || 1;
+  const minSize = d3.min(data, d => d.size) || 0;
+  const radiusScale = d3.scaleSqrt()
+    .domain([Math.min(0, minSize), maxSize])
+    .range([25, 75]);
+
+  data.forEach(d => {
+    d.r = radiusScale(d.size);
+    d.x = d.x || width / 2 + (Math.random() - 0.5) * 40;
+    d.y = d.y || height / 2 + (Math.random() - 0.5) * 40;
+  });
+
+  // JOIN
+  const groups = svg.selectAll("g.bubble")
+    .data(data, d => d.site);
+
+  // EXIT
+  groups.exit().remove();
+
+  // ENTER
+  const enter = groups.enter()
+    .append("g")
+    .attr("class", "bubble");
+
+  enter.append("circle")
+    .attr("stroke", "#0f172a")
+    .attr("stroke-width", 2);
+
+  enter.append("text")
+    .attr("class", "bubble-label")
+    .attr("dy", "-0.2em");
+
+  enter.append("text")
+    .attr("class", "bubble-status")
+    .attr("dy", "1.1em");
+
+  // MERGE + UPDATE
+  const merged = enter.merge(groups);
+
+  merged.select("circle")
+    .transition().duration(500)
+    .attr("r", d => d.r)
+    .attr("fill", d => colorScale(Math.max(0, Math.min(100, d.status))));
+
+  merged.select(".bubble-label")
+    .text(d => d.site);
+
+  merged.select(".bubble-status")
+    .text(d => `${statusLabel(d.status)} (${d.status}%)`);
+
+  // Tooltip handlers
+  merged
+    .on("mousemove", (event, d) => {
+      tooltip.style.opacity = 1;
+      tooltip.style.left = (event.pageX + 12) + "px";
+      tooltip.style.top  = (event.pageY + 12) + "px";
+      tooltip.innerHTML =
+        `<strong>${d.site}</strong><br/>` +
+        `Status: ${d.status}% — ${statusLabel(d.status)}<br/>` +
+        `Size: ${d.size}`;
+    })
+    .on("mouseleave", () => { tooltip.style.opacity = 0; });
+
+  // Force simulation for bubble packing
+  if (simulation) simulation.stop();
+  simulation = d3.forceSimulation(data)
+    .force("x", d3.forceX(width / 2).strength(0.05))
+    .force("y", d3.forceY(height / 2).strength(0.05))
+    .force("charge", d3.forceManyBody().strength(5))
+    .force("collide", d3.forceCollide().radius(d => d.r + 3).iterations(2))
+    .on("tick", () => {
+      merged.attr("transform", d => `translate(${d.x},${d.y})`);
+    });
+
+  document.getElementById("last-update").textContent =
+    "Last updated: " + new Date().toLocaleTimeString();
+}
+
+/* ---------- Loading ---------- */
+async function loadFromUrl(url) {
+  try {
+    const resp = await fetch(url, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const text = await resp.text();
+    if (text !== lastCsvText) {
+      lastCsvText = text;
+      render(parseCsv(text));
+    }
+  } catch (err) {
+    document.getElementById("last-update").textContent =
+      "Error: " + err.message;
+  }
+}
+
+function loadFromText(text) {
+  lastCsvText = text;
+  render(parseCsv(text));
+}
+
+function startPolling() {
+  stopPolling();
+  if (currentSource.type === "url" || currentSource.type === "file") {
+    // Initial load
+    loadFromUrl(currentSource.value);
+    pollTimer = setInterval(() => loadFromUrl(currentSource.value), POLL_INTERVAL_MS);
+  }
+}
+
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+/* ---------- Controls ---------- */
+document.getElementById("file-input").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  stopPolling();
+  currentSource = { type: "upload", value: file.name };
+  document.getElementById("source-info").textContent =
+    `Source: ${file.name} (uploaded - re-upload to refresh)`;
+
+  // Watch file via polling its text (File API only gives a snapshot,
+  // so we re-read on an interval while the same File handle exists).
+  const reread = () => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result !== lastCsvText) loadFromText(reader.result);
+    };
+    reader.readAsText(file);
+  };
+  reread();
+  pollTimer = setInterval(reread, POLL_INTERVAL_MS);
+});
+
+document.getElementById("load-url").addEventListener("click", () => {
+  const url = document.getElementById("sheet-url").value.trim();
+  if (!url) return;
+  currentSource = { type: "url", value: url };
+  document.getElementById("source-info").textContent =
+    `Source: ${url} (auto-reloads every 3s)`;
+  startPolling();
+});
+
+window.addEventListener("resize", () => {
+  if (lastCsvText) render(parseCsv(lastCsvText));
+});
+
+/* ---------- Boot ---------- */
+startPolling();
+</script>
+</body>
+</html>

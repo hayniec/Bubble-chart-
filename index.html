@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Site Communications Status - SharePoint Bubble Chart</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header>
+  <h1>Site Communications Status</h1>
+  <div class="controls">
+    <label for="site-url-input">Site URL:</label>
+    <input type="text" id="site-url-input"
+           placeholder="https://contoso.sharepoint.com/sites/ops (blank = current site)" />
+    <label for="list-name-input">List:</label>
+    <input type="text" id="list-name-input" placeholder="Comms Status" />
+    <button id="refresh" class="primary">Refresh</button>
+  </div>
+</header>
+
+<div id="status-bar">
+  <span id="source-info">Source: (not loaded)</span>
+  <span>|</span>
+  <span id="last-update">Last updated: --</span>
+  <span>|</span>
+  <span class="legend">Down <span class="legend-bar"></span> Up</span>
+</div>
+
+<div id="chart"></div>
+
+<script>
+/* ====================================================================
+   Minimal vanilla JavaScript loader for a SharePoint list.
+
+   The chart is populated from a SharePoint list via the SharePoint
+   REST API. Expected list columns (internal names):
+
+     Title   — display name of the site                (text)
+     Status  — 0..100, where 0=down/red, 50=yellow, 100=green  (number)
+     Size    — relative bubble size                     (number)
+
+   The Refresh button is the only trigger to reload the list — nothing
+   polls in the background.
+
+   Authentication: when this page is hosted INSIDE SharePoint (e.g.
+   uploaded to Site Assets and displayed via an Embed / Page Viewer
+   web part), `credentials: "include"` uses the signed-in user's
+   cookies, so no API key or OAuth is needed. If hosted externally,
+   you'll need to add a Bearer token (see README.md).
+   ==================================================================== */
+
+const STORAGE_KEY = "bubble-chart-sp-config";
+
+/* ---------- Config (persisted to localStorage) ---------- */
+function loadConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch { return {}; }
+}
+function saveConfig(cfg) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+}
+
+/* ---------- Color interpolation (red → yellow → green) ---------- */
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerpRgb(c1, c2, t) {
+  return [
+    Math.round(lerp(c1[0], c2[0], t)),
+    Math.round(lerp(c1[1], c2[1], t)),
+    Math.round(lerp(c1[2], c2[2], t)),
+  ];
+}
+function statusColor(status) {
+  const s = Math.max(0, Math.min(100, status));
+  const red    = [220,  38,  38];
+  const yellow = [234, 179,   8];
+  const green  = [ 22, 163,  74];
+  const rgb = s <= 50
+    ? lerpRgb(red,    yellow, s / 50)
+    : lerpRgb(yellow, green, (s - 50) / 50);
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+function statusLabel(s) {
+  if (s >= 95) return "UP";
+  if (s <= 5)  return "DOWN";
+  if (s >= 40 && s <= 60) return "PARTIAL";
+  if (s > 60) return "MOSTLY UP";
+  return "MOSTLY DOWN";
+}
+
+/* ---------- DOM rendering ---------- */
+function render(data) {
+  const chart = document.getElementById("chart");
+  chart.innerHTML = "";
+
+  if (!data.length) {
+    document.getElementById("last-update").textContent =
+      "Last updated: " + new Date().toLocaleTimeString() + " (no items)";
+    return;
+  }
+
+  const maxSize = Math.max(...data.map(d => d.size), 1);
+
+  data.forEach(d => {
+    const diameter = 90 + (d.size / maxSize) * 110;
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.style.width           = diameter + "px";
+    bubble.style.height          = diameter + "px";
+    bubble.style.backgroundColor = statusColor(d.status);
+    bubble.title =
+      `${d.site}\nStatus: ${d.status}% (${statusLabel(d.status)})\nSize: ${d.size}`;
+
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = d.site;
+
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = `${statusLabel(d.status)} (${d.status}%)`;
+
+    bubble.appendChild(name);
+    bubble.appendChild(status);
+    chart.appendChild(bubble);
+  });
+
+  document.getElementById("last-update").textContent =
+    "Last updated: " + new Date().toLocaleTimeString();
+}
+
+/* ---------- SharePoint REST fetch ---------- */
+async function fetchSharePointList(siteUrl, listName) {
+  // Strip trailing slashes so the path concatenation is clean.
+  const base = (siteUrl || "").replace(/\/+$/, "");
+
+  // Encode single quotes in the list name per OData rules.
+  const encodedList = encodeURIComponent(listName).replace(/'/g, "''");
+
+  const endpoint =
+    `${base}/_api/web/lists/getbytitle('${encodedList}')/items` +
+    `?$select=Title,Status,Size&$top=500`;
+
+  const resp = await fetch(endpoint, {
+    headers: { "Accept": "application/json;odata=nometadata" },
+    credentials: "include",  // use signed-in user's session cookies
+  });
+
+  if (!resp.ok) {
+    throw new Error(`SharePoint REST error: HTTP ${resp.status} ${resp.statusText}`);
+  }
+
+  const json = await resp.json();
+  const items = json.value || [];
+
+  return items
+    .map(it => ({
+      site:   (it.Title || "").trim(),
+      status: Number(it.Status) || 0,
+      size:   Number(it.Size)   || 40,
+    }))
+    .filter(r => r.site.length > 0);
+}
+
+/* ---------- Refresh action ---------- */
+async function refresh() {
+  const siteUrl  = document.getElementById("site-url-input").value.trim();
+  const listName = document.getElementById("list-name-input").value.trim();
+
+  if (!listName) {
+    document.getElementById("last-update").innerHTML =
+      '<span class="error">List name is required</span>';
+    return;
+  }
+
+  saveConfig({ siteUrl, listName });
+
+  document.getElementById("source-info").textContent =
+    `Source: ${siteUrl || "(current site)"} / ${listName}`;
+  document.getElementById("last-update").textContent = "Loading…";
+
+  try {
+    const data = await fetchSharePointList(siteUrl, listName);
+    render(data);
+  } catch (err) {
+    document.getElementById("last-update").innerHTML =
+      '<span class="error">Error: ' + err.message + '</span>';
+  }
+}
+
+/* ---------- Boot ---------- */
+document.getElementById("refresh").addEventListener("click", refresh);
+
+// Restore last-used config, then auto-load if it looks complete.
+const cfg = loadConfig();
+if (cfg.siteUrl)  document.getElementById("site-url-input").value  = cfg.siteUrl;
+if (cfg.listName) document.getElementById("list-name-input").value = cfg.listName;
+if (cfg.listName) refresh();
+</script>
+
+</body>
+</html>

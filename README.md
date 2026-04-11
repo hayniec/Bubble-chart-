@@ -4,6 +4,10 @@ A live bubble chart that tracks whether communications are up or down for each
 site. Data is driven by a spreadsheet (CSV) — when the spreadsheet changes,
 the chart updates automatically.
 
+The chart is built with pure HTML and CSS — each bubble is a styled `<div>`
+(no SVG, no canvas, no libraries). A small vanilla `<script>` block handles
+only the CSV loading and polling, because HTML/CSS alone cannot read files.
+
 ## How it works
 
 - Each site is a bubble.

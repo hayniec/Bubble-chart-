@@ -3,200 +3,240 @@
 <head>
 <meta charset="UTF-8" />
 <title>Site Communications Status - Bubble Chart</title>
-<script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
-  :root {
-    --bg: #0f172a;
-    --panel: #1e293b;
-    --text: #e2e8f0;
-    --muted: #94a3b8;
-    --border: #334155;
-    --accent: #38bdf8;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    height: 100%;
-  }
-  header {
-    padding: 16px 24px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  header h1 {
-    font-size: 18px;
-    margin: 0;
-    font-weight: 600;
-  }
-  .controls {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    font-size: 13px;
-  }
-  .controls label {
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .controls input[type="file"] {
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .controls input[type="text"] {
-    background: var(--panel);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 6px 10px;
-    border-radius: 4px;
-    width: 260px;
-    font-size: 12px;
-  }
-  .controls button {
-    background: var(--accent);
-    color: #0f172a;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 12px;
-  }
-  .controls button:hover { opacity: 0.9; }
-  #status-bar {
-    padding: 6px 24px;
-    font-size: 12px;
-    color: var(--muted);
-    border-bottom: 1px solid var(--border);
-  }
-  #chart {
-    width: 100%;
-    height: calc(100vh - 160px);
-  }
-  .legend {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .legend-bar {
-    width: 160px;
-    height: 12px;
-    border-radius: 6px;
-    background: linear-gradient(to right, #dc2626 0%, #eab308 50%, #16a34a 100%);
-  }
-  .bubble-label {
-    font-size: 11px;
-    fill: #fff;
-    pointer-events: none;
-    text-anchor: middle;
-    font-weight: 600;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.7);
-  }
-  .bubble-status {
-    font-size: 10px;
-    fill: #fff;
-    pointer-events: none;
-    text-anchor: middle;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.7);
-  }
-  .tooltip {
-    position: absolute;
-    pointer-events: none;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid var(--border);
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-size: 12px;
-    color: var(--text);
-    opacity: 0;
-    transition: opacity 0.15s;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-  }
-  .tooltip strong { color: var(--accent); }
+/* ====================================================================
+   Pure HTML + CSS bubble chart.
+   All visual styling is done here — no SVG, no canvas, no libraries.
+   Each bubble is a <div> sized and colored via inline style.
+   ==================================================================== */
+
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --border: #334155;
+  --accent: #38bdf8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  min-height: 100%;
+}
+
+header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+header h1 {
+  font-size: 18px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.controls label      { color: var(--muted); cursor: pointer; }
+.controls input[type="file"] { color: var(--muted); font-size: 12px; }
+
+.controls input[type="text"] {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 4px;
+  width: 260px;
+  font-size: 12px;
+}
+
+.controls button {
+  background: var(--accent);
+  color: #0f172a;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.controls button:hover { opacity: 0.9; }
+
+#status-bar {
+  padding: 8px 24px;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-bar {
+  display: inline-block;
+  width: 160px;
+  height: 12px;
+  border-radius: 6px;
+  /* Red → Yellow → Green gradient: fully CSS, matches bubble coloring. */
+  background: linear-gradient(to right, #dc2626 0%, #eab308 50%, #16a34a 100%);
+}
+
+/* ---------- Bubble chart grid ---------- */
+
+#chart {
+  padding: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Each site is a round <div> — pure CSS. */
+.bubble {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  text-align: center;
+  padding: 10px;
+  /* Give the bubble depth with an inset shadow and a soft outer glow. */
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 -12px 24px rgba(0, 0, 0, 0.25),
+    inset 0  12px 24px rgba(255, 255, 255, 0.15);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  transition: transform 0.25s ease,
+              background-color 0.5s ease,
+              width 0.5s ease,
+              height 0.5s ease;
+  cursor: default;
+  overflow: hidden;
+  word-break: break-word;
+  line-height: 1.2;
+}
+
+.bubble:hover { transform: scale(1.06); }
+
+.bubble .name   { font-weight: 700; font-size: 13px; }
+.bubble .status { font-size: 11px;  opacity: 0.95; margin-top: 4px; }
+
+/* Empty-state message */
+#chart:empty::before {
+  content: "Waiting for data…";
+  color: var(--muted);
+  font-size: 14px;
+  padding: 40px;
+}
 </style>
 </head>
 <body>
-  <header>
-    <h1>Site Communications Status</h1>
-    <div class="controls">
-      <label for="file-input">Load CSV:</label>
-      <input type="file" id="file-input" accept=".csv" />
-      <input type="text" id="sheet-url" placeholder="Google Sheets published CSV URL (optional)" />
-      <button id="load-url">Load URL</button>
-    </div>
-  </header>
-  <div id="status-bar">
-    <span id="source-info">Source: sites.csv (auto-reloads every 3s)</span>
-    &nbsp;|&nbsp;
-    <span id="last-update">Last updated: --</span>
-    &nbsp;|&nbsp;
-    <span class="legend">
-      Down
-      <span class="legend-bar"></span>
-      Up
-    </span>
+
+<header>
+  <h1>Site Communications Status</h1>
+  <div class="controls">
+    <label for="file-input">Load CSV:</label>
+    <input type="file" id="file-input" accept=".csv" />
+    <input type="text" id="sheet-url" placeholder="Google Sheets published CSV URL (optional)" />
+    <button id="load-url">Load URL</button>
   </div>
-  <div id="chart"></div>
-  <div class="tooltip" id="tooltip"></div>
+</header>
+
+<div id="status-bar">
+  <span id="source-info">Source: sites.csv (auto-reloads every 3s)</span>
+  <span>|</span>
+  <span id="last-update">Last updated: --</span>
+  <span>|</span>
+  <span class="legend">Down <span class="legend-bar"></span> Up</span>
+</div>
+
+<div id="chart"></div>
 
 <script>
-/* ---------- Configuration ---------- */
+/* ====================================================================
+   Minimal vanilla JavaScript — ONLY used to read the spreadsheet and
+   build the bubble <div>s. All visuals live in the CSS above.
+   Pure HTML/CSS cannot read a file, so this small loader is required
+   to meet the "spreadsheet changes → chart updates" requirement.
+   ==================================================================== */
+
 const DEFAULT_CSV = "sites.csv";
-const POLL_INTERVAL_MS = 3000;
+const POLL_MS     = 3000;
 
-/* ---------- State ---------- */
+let lastCsvText  = "";
+let pollTimer    = null;
 let currentSource = { type: "file", value: DEFAULT_CSV };
-let lastCsvText = "";
-let pollTimer = null;
-let simulation = null;
 
-/* ---------- Color scale ----------
-   0   = fully red  (down)
-   50  = yellow     (partial)
-   100 = fully green (up)
-   Gradients in between. */
-const colorScale = d3.scaleLinear()
-  .domain([0, 50, 100])
-  .range(["#dc2626", "#eab308", "#16a34a"])
-  .interpolate(d3.interpolateRgb);
-
-/* ---------- SVG setup ---------- */
-const chartDiv = document.getElementById("chart");
-const tooltip = document.getElementById("tooltip");
-
-const svg = d3.select("#chart")
-  .append("svg")
-  .attr("width", "100%")
-  .attr("height", "100%");
-
-function getDims() {
-  return {
-    width: chartDiv.clientWidth,
-    height: chartDiv.clientHeight,
-  };
-}
-
-/* ---------- CSV parsing ---------- */
+/* ---------- CSV parsing (no library) ---------- */
 function parseCsv(text) {
-  const rows = d3.csvParse(text, d => ({
-    site: (d.Site || d.site || "").trim(),
-    status: +(d.Status || d.status || 0),
-    size: +(d.Size || d.size || 40),
-  }));
-  return rows.filter(r => r.site.length > 0);
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
+  const siteIdx   = headers.indexOf("site");
+  const statusIdx = headers.indexOf("status");
+  const sizeIdx   = headers.indexOf("size");
+
+  return lines.slice(1)
+    .map(line => {
+      const cols = line.split(",");
+      return {
+        site:   (cols[siteIdx]   || "").trim(),
+        status: Number(cols[statusIdx]) || 0,
+        size:   Number(cols[sizeIdx])   || 40,
+      };
+    })
+    .filter(r => r.site.length > 0);
 }
 
-/* ---------- Status label ---------- */
+/* ---------- Color interpolation (red → yellow → green) ---------- */
+function lerp(a, b, t)    { return a + (b - a) * t; }
+function lerpRgb(c1, c2, t) {
+  return [
+    Math.round(lerp(c1[0], c2[0], t)),
+    Math.round(lerp(c1[1], c2[1], t)),
+    Math.round(lerp(c1[2], c2[2], t)),
+  ];
+}
+
+function statusColor(status) {
+  const s = Math.max(0, Math.min(100, status));
+  const red    = [220,  38,  38]; // 0   = fully down
+  const yellow = [234, 179,   8]; // 50  = partially down
+  const green  = [ 22, 163,  74]; // 100 = fully up
+  const rgb = s <= 50
+    ? lerpRgb(red,    yellow, s / 50)
+    : lerpRgb(yellow, green, (s - 50) / 50);
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
 function statusLabel(s) {
   if (s >= 95) return "UP";
   if (s <= 5)  return "DOWN";
@@ -205,103 +245,54 @@ function statusLabel(s) {
   return "MOSTLY DOWN";
 }
 
-/* ---------- Render ---------- */
+/* ---------- DOM rendering: just building <div> elements ---------- */
 function render(data) {
-  const { width, height } = getDims();
-  svg.attr("viewBox", `0 0 ${width} ${height}`);
+  const chart = document.getElementById("chart");
+  chart.innerHTML = "";
 
-  // Scale bubble radius from "Size" column
-  const maxSize = d3.max(data, d => d.size) || 1;
-  const minSize = d3.min(data, d => d.size) || 0;
-  const radiusScale = d3.scaleSqrt()
-    .domain([Math.min(0, minSize), maxSize])
-    .range([25, 75]);
+  const maxSize = Math.max(...data.map(d => d.size), 1);
 
   data.forEach(d => {
-    d.r = radiusScale(d.size);
-    d.x = d.x || width / 2 + (Math.random() - 0.5) * 40;
-    d.y = d.y || height / 2 + (Math.random() - 0.5) * 40;
+    // Bubble diameter scales from the Size column, 90–200px.
+    const diameter = 90 + (d.size / maxSize) * 110;
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.style.width           = diameter + "px";
+    bubble.style.height          = diameter + "px";
+    bubble.style.backgroundColor = statusColor(d.status);
+    bubble.title =
+      `${d.site}\nStatus: ${d.status}% (${statusLabel(d.status)})\nSize: ${d.size}`;
+
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = d.site;
+
+    const status = document.createElement("div");
+    status.className = "status";
+    status.textContent = `${statusLabel(d.status)} (${d.status}%)`;
+
+    bubble.appendChild(name);
+    bubble.appendChild(status);
+    chart.appendChild(bubble);
   });
-
-  // JOIN
-  const groups = svg.selectAll("g.bubble")
-    .data(data, d => d.site);
-
-  // EXIT
-  groups.exit().remove();
-
-  // ENTER
-  const enter = groups.enter()
-    .append("g")
-    .attr("class", "bubble");
-
-  enter.append("circle")
-    .attr("stroke", "#0f172a")
-    .attr("stroke-width", 2);
-
-  enter.append("text")
-    .attr("class", "bubble-label")
-    .attr("dy", "-0.2em");
-
-  enter.append("text")
-    .attr("class", "bubble-status")
-    .attr("dy", "1.1em");
-
-  // MERGE + UPDATE
-  const merged = enter.merge(groups);
-
-  merged.select("circle")
-    .transition().duration(500)
-    .attr("r", d => d.r)
-    .attr("fill", d => colorScale(Math.max(0, Math.min(100, d.status))));
-
-  merged.select(".bubble-label")
-    .text(d => d.site);
-
-  merged.select(".bubble-status")
-    .text(d => `${statusLabel(d.status)} (${d.status}%)`);
-
-  // Tooltip handlers
-  merged
-    .on("mousemove", (event, d) => {
-      tooltip.style.opacity = 1;
-      tooltip.style.left = (event.pageX + 12) + "px";
-      tooltip.style.top  = (event.pageY + 12) + "px";
-      tooltip.innerHTML =
-        `<strong>${d.site}</strong><br/>` +
-        `Status: ${d.status}% — ${statusLabel(d.status)}<br/>` +
-        `Size: ${d.size}`;
-    })
-    .on("mouseleave", () => { tooltip.style.opacity = 0; });
-
-  // Force simulation for bubble packing
-  if (simulation) simulation.stop();
-  simulation = d3.forceSimulation(data)
-    .force("x", d3.forceX(width / 2).strength(0.05))
-    .force("y", d3.forceY(height / 2).strength(0.05))
-    .force("charge", d3.forceManyBody().strength(5))
-    .force("collide", d3.forceCollide().radius(d => d.r + 3).iterations(2))
-    .on("tick", () => {
-      merged.attr("transform", d => `translate(${d.x},${d.y})`);
-    });
 
   document.getElementById("last-update").textContent =
     "Last updated: " + new Date().toLocaleTimeString();
 }
 
-/* ---------- Loading ---------- */
+/* ---------- Loading + polling ---------- */
 async function loadFromUrl(url) {
   try {
     const resp = await fetch(url, { cache: "no-store" });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
     const text = await resp.text();
     if (text !== lastCsvText) {
       lastCsvText = text;
       render(parseCsv(text));
     }
   } catch (err) {
-    document.getElementById("last-update").textContent =
-      "Error: " + err.message;
+    document.getElementById("last-update").textContent = "Error: " + err.message;
   }
 }
 
@@ -311,29 +302,20 @@ function loadFromText(text) {
 }
 
 function startPolling() {
-  stopPolling();
-  if (currentSource.type === "url" || currentSource.type === "file") {
-    // Initial load
-    loadFromUrl(currentSource.value);
-    pollTimer = setInterval(() => loadFromUrl(currentSource.value), POLL_INTERVAL_MS);
-  }
-}
-
-function stopPolling() {
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (pollTimer) clearInterval(pollTimer);
+  loadFromUrl(currentSource.value);
+  pollTimer = setInterval(() => loadFromUrl(currentSource.value), POLL_MS);
 }
 
 /* ---------- Controls ---------- */
 document.getElementById("file-input").addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
-  stopPolling();
+  if (pollTimer) clearInterval(pollTimer);
   currentSource = { type: "upload", value: file.name };
   document.getElementById("source-info").textContent =
-    `Source: ${file.name} (uploaded - re-upload to refresh)`;
+    `Source: ${file.name} (re-reads every 3s)`;
 
-  // Watch file via polling its text (File API only gives a snapshot,
-  // so we re-read on an interval while the same File handle exists).
   const reread = () => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -342,7 +324,7 @@ document.getElementById("file-input").addEventListener("change", e => {
     reader.readAsText(file);
   };
   reread();
-  pollTimer = setInterval(reread, POLL_INTERVAL_MS);
+  pollTimer = setInterval(reread, POLL_MS);
 });
 
 document.getElementById("load-url").addEventListener("click", () => {
@@ -354,12 +336,9 @@ document.getElementById("load-url").addEventListener("click", () => {
   startPolling();
 });
 
-window.addEventListener("resize", () => {
-  if (lastCsvText) render(parseCsv(lastCsvText));
-});
-
 /* ---------- Boot ---------- */
 startPolling();
 </script>
+
 </body>
 </html>
